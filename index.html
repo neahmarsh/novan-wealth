@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Novan Wealth</title>
+<meta name="claude:search" content="A private household investment dashboard that opens from a file the viewer keeps on their own device. The page itself holds no data: the viewer picks their Novan Wealth file once, it is kept in this browser only, and the dashboard opens from it on later visits. Dark teal loader screen with one file button.">
+<style>
+:root{color-scheme:dark;--bg:#0f2230;--panel:#16303f;--ink:#e8f3f7;--mute:#9fbccb;--acc:#46bfa6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:grid;place-items:center;padding:24px 16px}
+main{width:100%;max-width:520px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+.brand b{display:block;font-size:30px;line-height:1.05}.brand small{letter-spacing:.3em;font-size:12px;color:var(--mute)}
+.card{background:var(--panel);border-radius:16px;padding:22px}
+h1{font-size:22px;margin:0 0 8px}p{margin:0 0 14px;color:var(--mute)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:12px;background:var(--acc);color:#06221c;font-weight:750;font-size:17px;cursor:pointer;border:0}
+.btn:focus-within,.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#msg{min-height:1.5em;margin-top:12px;color:#f3c98b}
+ol{padding-left:20px;margin:0;color:var(--mute)}li{margin:4px 0}
+</style>
+</head>
+<body>
+<main id="main">
+ <div class="brand"><svg width="44" height="44" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#118e80"/><rect x="9" y="22" width="5" height="9" rx="1" fill="#e8f3f7"/><rect x="17" y="17" width="5" height="14" rx="1" fill="#e8f3f7"/><rect x="25" y="12" width="5" height="19" rx="1" fill="#e8f3f7"/><path d="M8 18 L19 10 L24 13 L32 7" stroke="#bff5e8" stroke-width="2" fill="none"/></svg><div><b>Novan</b><small>WEALTH</small></div></div>
+ <div class="card" id="pick" hidden>
+  <h1>Open your Novan Wealth file</h1>
+  <p>This page holds no information of its own. Choose your Novan Wealth file (the .html file you were given). It is kept in this browser on this device only, so next time the dashboard opens straight away.</p>
+  <label class="btn">Choose file<input id="file" type="file" accept=".html,.htm,text/html" hidden></label>
+  <div id="msg" role="status"></div>
+ </div>
+ <div class="card" id="busy"><h1>Opening…</h1><p>Reading your file from this device.</p></div>
+</main>
+<script>
+{
+const DB='novan-wealth-device',STORE='files',KEY='app';
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const get=async()=>{const d=await idb();return new Promise((ok,no)=>{const r=d.transaction(STORE).objectStore(STORE).get(KEY);r.onsuccess=()=>ok(r.result||null);r.onerror=()=>no(r.error)})};
+const put=async v=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction(STORE,'readwrite');t.objectStore(STORE).put(v,KEY);t.oncomplete=()=>ok();t.onerror=()=>no(t.error)})};
+const $=i=>document.getElementById(i);
+const isApp=t=>t.includes('household-wealth-v01')&&t.includes('id="seed"');
+const versionOf=t=>(t.match(/Private prototype · (v\d+\.\d+\.\d+)/)||[])[1]||'';
+
+/* Code added to the dashboard when it opens from this page: a "This device" panel in Settings. */
+const DEVICE_PANEL=`<script>
+(function(){
+'use strict';window.NOVAN_DEVICE_COPY=true;
+const DB='novan-wealth-device',STORE='files',KEY='app';
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const op=async(mode,fn)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction(STORE,mode);const r=fn(t.objectStore(STORE));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const host=document.querySelector('#imports .workspace-tabs');if(!host)return;
+const p=document.createElement('div');p.className='panel';p.style.margin='0 0 18px';
+p.innerHTML='<div class="panelhead"><h2>This device</h2><span class="tag">Kept on this device only</span></div><p class="muted" id="devFileInfo">Reading…</p><div class="split" style="margin-top:10px"><label class="btn primary" style="display:inline-block">Load a newer file<input id="devFile" type="file" accept=".html,.htm,text/html" hidden></label><button class="btn" type="button" id="devRemove">Remove my data from this device</button></div><div class="message" id="devMsg" role="status" style="margin-top:10px"></div>';
+host.insertAdjacentElement('afterend',p);
+const info=p.querySelector('#devFileInfo'),msg=p.querySelector('#devMsg');
+op('readonly',s=>s.get(KEY)).then(v=>{info.innerHTML=v?'Opened from <strong>'+esc(v.name)+'</strong>'+(v.version?' ('+esc(v.version)+')':'')+' (loaded on this device on '+esc(new Date(v.loadedAt).toLocaleString('en-CA',{dateStyle:'medium',timeStyle:'short'}))+'). Your file stays in this browser; it is not sent to Claude or anyone else.':'No file found on this device.'}).catch(()=>{info.textContent='This browser would not open its storage.'});
+p.querySelector('#devFile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{const t=String(r.result);if(!(t.includes('household-wealth-v01')&&t.includes('id="seed"'))){msg.textContent='That file is not a Novan Wealth file. Nothing was changed.';return}
+ try{await op('readwrite',s=>s.put({html:t,name:f.name,version:(t.match(/Private prototype · (v\\d+\\.\\d+\\.\\d+)/)||[])[1]||'',loadedAt:Date.now()},KEY));msg.textContent='Loaded. Opening the new file…';setTimeout(()=>location.reload(),400)}catch(err){msg.textContent='Could not save the file on this device: '+(err&&err.message||err)}};r.readAsText(f)});
+let armed=false;const rm=p.querySelector('#devRemove');
+rm.addEventListener('click',async()=>{if(!armed){armed=true;rm.textContent='Tap again to remove everything';msg.textContent='This deletes your Novan Wealth file, your saved settings and any remembered keys from this browser. Your original file elsewhere is not touched.';setTimeout(()=>{armed=false;rm.textContent='Remove my data from this device'},8000);return}
+ try{await op('readwrite',s=>s.delete(KEY))}catch(e){}try{localStorage.removeItem('household-wealth-v01');localStorage.removeItem('household-wealth-v01-keys')}catch(e){}
+ msg.textContent='Removed. Reloading…';setTimeout(()=>location.reload(),400)});
+/* Inside a Claude link the browser blocks calls to outside sites, so live prices cannot load there. */
+const grid=document.querySelector('#providers .providers-grid');
+if(grid&&(/claude/i.test(location.hostname)||/claude/i.test(document.referrer)))grid.insertAdjacentHTML('beforebegin','<div class="notice warning" style="margin:0 0 14px"><strong>Live prices on this copy:</strong> when Novan Wealth is opened from a Claude link, the browser blocks calls to price services, so key tests and live prices will fail here. Values shown are from your statements. Live prices work when the file is opened directly on a computer.</div>');
+})();
+<\/script>`;
+
+function boot(rec){
+ let html=rec.html;const i=html.toLowerCase().lastIndexOf('</body>');
+ html=i>=0?html.slice(0,i)+DEVICE_PANEL+html.slice(i):html+DEVICE_PANEL;
+ document.open();document.write(html);document.close();
+}
+function askForFile(text){$('busy').hidden=true;$('pick').hidden=false;if(text)$('msg').textContent=text;}
+
+$('file').addEventListener('change',e=>{
+ const f=e.target.files[0];if(!f)return;$('msg').textContent='Reading '+f.name+'…';
+ const r=new FileReader();
+ r.onload=async()=>{const t=String(r.result);
+  if(!isApp(t)){$('msg').textContent='That file is not a Novan Wealth file. Please choose the Novan Wealth .html file.';return}
+  const rec={html:t,name:f.name,version:versionOf(t),loadedAt:Date.now()};
+  try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist().catch(()=>{});await put(rec)}
+  catch(err){$('msg').textContent='This browser would not keep the file ('+(err&&err.message||err)+'). It will open now but must be chosen again next time.'}
+  boot(rec)};
+ r.onerror=()=>{$('msg').textContent='Could not read that file.'};
+ r.readAsText(f);
+});
+get().then(rec=>rec&&rec.html?boot(rec):askForFile()).catch(()=>askForFile('This browser would not open its storage, so the file must be chosen each visit.'));
+}
+</script>
+</body>
+</html>
